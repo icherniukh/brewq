@@ -972,19 +972,9 @@ def test_seed_search_renders_before_scheduling(capsys):
 
     assert rc == 0
     assert events == ["render", "schedule"]
-    assert "cache: bundled seed from " in capsys.readouterr().err
-
-
-def test_seed_note_names_update_command_when_auto_update_is_off(monkeypatch, capsys):
-    monkeypatch.setenv("BREWQ_NO_AUTO_REFRESH", "1")
-    monkeypatch.setattr("brewq.cli.time.time", lambda: 1_797_940_800)  # 2026-12-22T12:00Z
-    loaded = _loaded([_pkg("ripgrep")], source="seed", age=176 * 86400)
-    with patch("brewq.cache.load", return_value=loaded):
-        assert main(["ripgrep"]) == 0
-    assert (
-        "cache: bundled seed from 2026-06-29 (176d old); run `brewq +update` to refresh"
-        in capsys.readouterr().err
-    )
+    err = capsys.readouterr().err
+    assert "cache: bundled seed from " in err
+    assert "; update scheduled" in err
 
 
 def test_background_update_opt_out_renders_without_scheduler_state(tmp_path, monkeypatch, capsys):
@@ -1086,6 +1076,7 @@ def test_main_list_missing_cache_is_empty_and_quick(capsys):
     captured = capsys.readouterr()
     assert "brew not found" not in captured.err
     assert "cache: bundled seed from " in captured.err
+    assert "; update scheduled" in captured.err
 
 
 @pytest.mark.parametrize("command", [["ripgrep"], ["-i"]])

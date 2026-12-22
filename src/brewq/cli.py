@@ -106,9 +106,8 @@ trending:
   another field is selected.
 
 cache:
-  A bundled seed makes the first query immediate; the cache note
-  shows its snapshot date and age until the first update. Fresh snapshots are
-  read locally. Stale data is shown immediately, then updated in the background.
+  A bundled seed makes the first query immediate. Fresh snapshots are read
+  locally. Stale data is shown immediately, then updated in the background.
   `brewq +update` updates stale data; `brewq +update --force` updates now.
   `-u`/`--update` forces an update before the query. If it fails, the error goes
   to stderr and the query uses available local data, including the bundled seed.
@@ -509,11 +508,11 @@ def _finish_cache_command(
     suffix = suffixes.get(scheduler_state)
 
     if loaded.source == "seed":
-        # Seed counts can be months old; say how old, not just where they came from.
+        detail = f"; {suffix}" if suffix else ""
         snapshot_date = time.strftime("%Y-%m-%d", time.gmtime(time.time() - loaded.age_seconds))
         render_mod.render_cache_note(
-            f"cache: bundled seed from {snapshot_date} ({_format_age(loaded.age_seconds)} old); "
-            f"{suffix or 'run `brewq +update` to refresh'}",
+            f"cache: bundled seed from {snapshot_date} "
+            f"({_format_age(loaded.age_seconds)} old){detail}",
             sys.stderr,
             no_color=no_color,
         )
