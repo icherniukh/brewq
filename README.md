@@ -81,7 +81,7 @@ Counts vary by snapshot. The exact match (`grep`) ranks first; the rest follow t
 | `name` | `NAME` | Package name |
 | `type` | `TYPE` | `formula` or `cask` |
 | `ver` | `VER` | Installed version when present; otherwise catalog version |
-| `30d`, `90d`, `365d` | same | Installs in that window (formula installs on request; cask-install feed), including installs recorded before a formula/cask migration |
+| `30d`, `90d`, `365d` | same | Installs in that window (formula installs on request; cask-install feed), including those before a formula/cask migration |
 | `trend` | `TREND` | Smoothed recent rate relative to the package's earlier rate |
 | `bin` | `BIN` | Executable names (declared cask binary artifacts when present; formulae require local installed data) |
 | `url` | `URL` | Homepage URL |
@@ -166,7 +166,7 @@ Tab completes commands, flags, sort fields, comma-separated columns, and package
 
 ## How `trend` is computed
 
-`trend` is `(90d / 3 + α) / ((365d − 90d) / 275 × 30 + α)`: the recent monthly install rate over the package's own earlier monthly rate. Anchoring "recent" on the 90d window instead of the raw 30d count keeps new-to-tracking packages and late-month spikes from reading as full-strength surges. `α` is a smoothing pseudocount (30 installs, up to 3× for packages with little pre-window history) so tiny baselines don't print hundred-fold multipliers; high-volume counts barely move. Packages that moved between formula and cask count installs from both feeds, so a migration is not read as growth. `1.0x` means steady; missing history shows `-`.
+`trend` is `(90d / 3 + α) / ((365d − 90d) / 275 × 30 + α)`: the recent monthly install rate over the package's own earlier monthly rate. Anchoring "recent" on the 90d window instead of the raw 30d count keeps new-to-tracking packages and late-month spikes from reading as full-strength surges. `α` is a smoothing pseudocount (30 installs, up to 3× for packages with little pre-window history) so tiny baselines don't print hundred-fold multipliers; high-volume counts barely move. `1.0x` means steady; missing history shows `-`.
 
 ## Uninstall
 

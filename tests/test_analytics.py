@@ -7,7 +7,6 @@ from unittest.mock import patch
 
 import pytest
 
-from brewq import model
 from brewq.analytics import (
     AnalyticsFetchError,
     _fetch,
@@ -15,6 +14,7 @@ from brewq.analytics import (
     fetch_all,
     merge_into_brew_data,
 )
+from brewq.model import from_cask
 
 FIXTURES = Path(__file__).parent
 
@@ -98,8 +98,7 @@ def test_formula_to_cask_migration_keeps_old_formula_history():
     cask = data["casks"][0]
     counts = (cask["installs_30d"], cask["installs_90d"], cask["installs_365d"])
     assert counts == (35_939, 135_722, 407_151)
-    trend = model.from_cask(cask, *counts).trending
-    assert trend == pytest.approx(1.53, abs=0.01)  # cask feed alone: ~459x
+    assert from_cask(cask, *counts).trending == pytest.approx(1.53, abs=0.01)
 
 
 def test_cask_to_formula_migration_keeps_old_cask_history():

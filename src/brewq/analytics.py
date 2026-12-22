@@ -76,17 +76,10 @@ def _parse_count(value: str | int) -> int:
 def _count(
     feed: dict[str, int], name: str, other_feed: dict[str, int], migrated_name: str,
 ) -> int:
-    """One window's installs, including those recorded before a formula/cask move.
-
-    After a tap migration Homebrew keeps the old events in the original feed,
-    keyed by the destination: the formula feed lists `homebrew/cask/azure-cli`.
-    """
-    known = [
-        count
-        for count in (feed.get(name, -1), other_feed.get(migrated_name, -1))
-        if count >= 0
-    ]
-    return sum(known) if known else -1
+    # Pre-migration installs stay in the old feed under the new name, e.g.
+    # `homebrew/cask/azure-cli` in the formula feed.
+    counts = (feed.get(name, -1), other_feed.get(migrated_name, -1))
+    return sum(max(count, 0) for count in counts) if max(counts) >= 0 else -1
 
 
 def merge_into_brew_data(
