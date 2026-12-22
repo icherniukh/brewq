@@ -81,7 +81,7 @@ Counts vary by snapshot. The exact match (`grep`) ranks first; the rest follow t
 | `name` | `NAME` | Package name |
 | `type` | `TYPE` | `formula` or `cask` |
 | `ver` | `VER` | Installed version when present; otherwise catalog version |
-| `30d`, `90d`, `365d` | same | Installs in that window (formula installs on request; cask-install feed) |
+| `30d`, `90d`, `365d` | same | Installs in that window (formula installs on request; cask-install feed), including those before a formula/cask migration |
 | `trend` | `TREND` | Smoothed recent rate relative to the package's earlier rate |
 | `bin` | `BIN` | Executable names (declared cask binary artifacts when present; formulae require local installed data) |
 | `url` | `URL` | Homepage URL |

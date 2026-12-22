@@ -14,6 +14,7 @@ from brewq.analytics import (
     fetch_all,
     merge_into_brew_data,
 )
+from brewq.model import from_cask
 
 FIXTURES = Path(__file__).parent
 
@@ -77,3 +78,51 @@ def test_merge_missing_package_gets_minus_one():
     result = merge_into_brew_data(brew_data, empty)
     assert result["formulae"][0]["installs_30d"] == -1
     assert result["formulae"][0]["installs_90d"] == -1
+
+
+def _feeds(**overrides):
+    empty = {f"{kind}_{window}": {} for kind in ("formula", "cask") for window in ("30d", "90d", "365d")}
+    return empty | overrides
+
+
+def test_formula_to_cask_migration_keeps_old_formula_history():
+    data = {"formulae": [], "casks": [{"token": "azure-cli", "full_token": "azure-cli"}]}
+    merge_into_brew_data(data, _feeds(
+        formula_30d={"homebrew/cask/azure-cli": 45},
+        formula_90d={"homebrew/cask/azure-cli": 11_942},
+        formula_365d={"homebrew/cask/azure-cli": 283_369},
+        cask_30d={"azure-cli": 35_894},
+        cask_90d={"azure-cli": 123_780},
+        cask_365d={"azure-cli": 123_782},
+    ))
+    cask = data["casks"][0]
+    counts = (cask["installs_30d"], cask["installs_90d"], cask["installs_365d"])
+    assert counts == (35_939, 135_722, 407_151)
+    assert from_cask(cask, *counts).trending == pytest.approx(1.53, abs=0.01)
+
+
+def test_cask_to_formula_migration_keeps_old_cask_history():
+    data = {"formulae": [{"name": "powershell", "full_name": "powershell"}], "casks": []}
+    merge_into_brew_data(data, _feeds(
+        formula_90d={"powershell": 53_257},
+        formula_365d={"powershell": 179_318},
+        cask_90d={"homebrew/core/powershell": 1},
+        cask_365d={"homebrew/core/powershell": 113_226},
+    ))
+    formula = data["formulae"][0]
+    assert formula["installs_30d"] == -1
+    assert formula["installs_90d"] == 53_258
+    assert formula["installs_365d"] == 292_544
+
+
+def test_third_party_packages_do_not_claim_migrated_history():
+    data = {
+        "formulae": [{"name": "powershell", "full_name": "someone/tap/powershell"}],
+        "casks": [{"token": "azure-cli", "full_token": "someone/tap/azure-cli"}],
+    }
+    merge_into_brew_data(data, _feeds(
+        formula_365d={"homebrew/cask/azure-cli": 283_369},
+        cask_365d={"homebrew/core/powershell": 113_226},
+    ))
+    assert data["formulae"][0]["installs_365d"] == -1
+    assert data["casks"][0]["installs_365d"] == -1
