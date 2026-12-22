@@ -73,6 +73,22 @@ def _parse_count(value: str | int) -> int:
         return -1
 
 
+def _count(
+    feed: dict[str, int], name: str, other_feed: dict[str, int], migrated_name: str,
+) -> int:
+    """One window's installs, including those recorded before a formula/cask move.
+
+    After a tap migration Homebrew keeps the old events in the original feed,
+    keyed by the destination: the formula feed lists `homebrew/cask/azure-cli`.
+    """
+    known = [
+        count
+        for count in (feed.get(name, -1), other_feed.get(migrated_name, -1))
+        if count >= 0
+    ]
+    return sum(known) if known else -1
+
+
 def merge_into_brew_data(
     brew_data: dict[str, Any],
     analytics: dict[str, dict[str, int]],
@@ -87,14 +103,17 @@ def merge_into_brew_data(
 
     for formula in brew_data.get("formulae", []):
         name = formula.get("full_name") or formula.get("name", "")
-        formula["installs_30d"]  = f30.get(name, -1)
-        formula["installs_90d"]  = f90.get(name, -1)
-        formula["installs_365d"] = f365.get(name, -1)
+        migrated = f"homebrew/core/{name}"
+        formula["installs_30d"]  = _count(f30, name, c30, migrated)
+        formula["installs_90d"]  = _count(f90, name, c90, migrated)
+        formula["installs_365d"] = _count(f365, name, c365, migrated)
 
     for cask in brew_data.get("casks", []):
         token = cask.get("token", "")
-        cask["installs_30d"]  = c30.get(token, -1)
-        cask["installs_90d"]  = c90.get(token, -1)
-        cask["installs_365d"] = c365.get(token, -1)
+        # full_token keeps a third-party cask from claiming homebrew/cask history.
+        migrated = f"homebrew/cask/{cask.get('full_token') or token}"
+        cask["installs_30d"]  = _count(c30, token, f30, migrated)
+        cask["installs_90d"]  = _count(c90, token, f90, migrated)
+        cask["installs_365d"] = _count(c365, token, f365, migrated)
 
     return brew_data
