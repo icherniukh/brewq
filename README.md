@@ -107,7 +107,7 @@ bq +update --force    # force recovery, including a recently corrupted cache
 bq +update --offline  # install the bundled catalog as the local cache, offline
 ```
 
-Releases bundle a sanitized `homebrew/core` and `homebrew/cask` seed catalog. Each load validates the user snapshot, falls back to the seed if it is corrupt, and overlays installed state from local Homebrew roots, including third-party taps; unreadable roots keep the last known state. Live refreshes read installed metadata from local Homebrew and analytics from formulae.brew.sh.
+Releases bundle a sanitized `homebrew/core` and `homebrew/cask` seed catalog. Each load validates the user snapshot, falls back to the seed if it is corrupt, and overlays installed state from local Homebrew roots, including third-party taps; unreadable roots keep the last known state. Live refreshes read installed metadata from local Homebrew and analytics from formulae.brew.sh. Until the first refresh, the cache note shows the seed's date and age.
 
 Stale, seed, and incomplete snapshots schedule a detached refresh that waits five minutes, checks system load, and may use the network. `auto-update = false` or `BREWQ_NO_AUTO_REFRESH=1` disables it; `-u` and `+update` still run. If analytics are unavailable during a refresh, previous counts are kept and the scheduler retries later.
 

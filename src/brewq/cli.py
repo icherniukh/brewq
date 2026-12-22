@@ -5,6 +5,7 @@ import os
 import shlex
 import subprocess
 import sys
+import time
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -508,7 +509,13 @@ def _finish_cache_command(
 
     if loaded.source == "seed":
         detail = f"; {suffix}" if suffix else ""
-        render_mod.render_cache_note(f"cache: bundled seed{detail}", sys.stderr, no_color=no_color)
+        snapshot_date = time.strftime("%Y-%m-%d", time.gmtime(time.time() - loaded.age_seconds))
+        render_mod.render_cache_note(
+            f"cache: bundled seed from {snapshot_date} "
+            f"({_format_age(loaded.age_seconds)} old){detail}",
+            sys.stderr,
+            no_color=no_color,
+        )
         return
 
     age_str = _format_age(loaded.age_seconds)
