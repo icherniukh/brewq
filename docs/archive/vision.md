@@ -265,31 +265,6 @@ These can be useful tools, but they are not `brewq`.
 
 Exception: `brewq random` may exist as a local lab command for testing output layouts and sparking query ideas. It should print the generated command and run normal search/output paths. It should not become category browsing, recommendations, or a public product promise.
 
-## Private Competitive Context
-
-Keep this section isolated. Do not publish it in public-facing README or release material.
-
-The nearby tools are not the same product, but they define the competitive pressure:
-
-- `brew-discover` is closer on popularity-driven discovery, categories, and random exploration.
-- Brewse is closer on interactive Homebrew browsing and package-management actions.
-- fex is closer on broad package search and interactive package-manager abstraction.
-- GUI tools such as BrewLens, Tappie, and Bold Brew cover visual browsing/management.
-
-`brewq` should not chase those products directly.
-
-The defensible lane is:
-
-- read-only
-- shell-native
-- query-first
-- popularity-aware
-- config-column-driven
-- fast cache-first output
-- useful as standalone command and through `brew alias`
-
-If `brewq` starts adding category browsing, random discovery, install/uninstall, or TUI behavior, it moves into crowded territory and loses the simplicity advantage.
-
 ## Success Criteria
 
 - `brewq QUERY` helps query and compare packages without opening formula pages.
