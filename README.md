@@ -2,7 +2,7 @@
 
 Homebrew search ranked by real install counts, with a trend column showing what's rising and what's fading.
 
-Brew client for the working class: don't ask you nothing, speaks primarily digits. Covers formulae and casks. Read-only. Runs locally on cache.
+Brew client for the working class. Don't ask you nothing, speaks primarily digits: installations and trends in your face just as you like it. Read-only. Runs locally on cache.
 
 <p align="center">
   <img src="demo.gif" alt="brewq searching the local Homebrew catalog from the terminal" width="720">
