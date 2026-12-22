@@ -855,7 +855,7 @@ def test_stale_cache_warning_respects_no_color(monkeypatch):
     [("user", 90, True, "cache: 1min old"),
      ("user", 90_000, True, "cache: 25h old; update scheduled"),
      ("user", 90, False, "cache: metadata 1min old; analytics incomplete; update scheduled"),
-     ("seed", 0, True, "cache: bundled seed; update scheduled")],
+     ("seed", 176 * 86400, True, "cache: bundled seed from 2026-06-29 (176d old); update scheduled")],
 )
 def test_cache_footer_is_neutral_and_subdued(monkeypatch, source, age, complete, message):
     stderr = io.StringIO()
@@ -863,6 +863,7 @@ def test_cache_footer_is_neutral_and_subdued(monkeypatch, source, age, complete,
     monkeypatch.delenv("NO_COLOR", raising=False)
     monkeypatch.setenv("TERM", "xterm-256color")
     monkeypatch.setattr("brewq.cli.sys.stderr", stderr)
+    monkeypatch.setattr("brewq.cli.time.time", lambda: 1_797_940_800)  # 2026-12-22T12:00Z
     with patch("brewq.cache.load", return_value=_loaded(
         [_pkg("ripgrep")], source=source, age=age, analytics_complete=complete,
     )), patch("brewq.scheduler.schedule_if_needed", return_value="scheduled"):
@@ -971,7 +972,19 @@ def test_seed_search_renders_before_scheduling(capsys):
 
     assert rc == 0
     assert events == ["render", "schedule"]
-    assert "cache: bundled seed; update scheduled" in capsys.readouterr().err
+    assert "cache: bundled seed from " in capsys.readouterr().err
+
+
+def test_seed_note_names_update_command_when_auto_update_is_off(monkeypatch, capsys):
+    monkeypatch.setenv("BREWQ_NO_AUTO_REFRESH", "1")
+    monkeypatch.setattr("brewq.cli.time.time", lambda: 1_797_940_800)  # 2026-12-22T12:00Z
+    loaded = _loaded([_pkg("ripgrep")], source="seed", age=176 * 86400)
+    with patch("brewq.cache.load", return_value=loaded):
+        assert main(["ripgrep"]) == 0
+    assert (
+        "cache: bundled seed from 2026-06-29 (176d old); run `brewq +update` to refresh"
+        in capsys.readouterr().err
+    )
 
 
 def test_background_update_opt_out_renders_without_scheduler_state(tmp_path, monkeypatch, capsys):
@@ -1072,7 +1085,7 @@ def test_main_list_missing_cache_is_empty_and_quick(capsys):
     assert rc == 0
     captured = capsys.readouterr()
     assert "brew not found" not in captured.err
-    assert "cache: bundled seed; update scheduled" in captured.err
+    assert "cache: bundled seed from " in captured.err
 
 
 @pytest.mark.parametrize("command", [["ripgrep"], ["-i"]])
