@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from unittest.mock import patch
 
 import pytest
@@ -193,3 +194,25 @@ def test_worker_records_partial_and_truncates_detail():
     state = scheduler.read_state()
     assert state["state"] == "partial"
     assert len(state["detail"]) == 300
+
+
+def test_worker_does_not_import_modules_from_the_working_directory(tmp_path, monkeypatch):
+    workdir = tmp_path / "cwd"
+    workdir.mkdir()
+    marker = tmp_path / "imported"
+    (workdir / "json.py").write_text(f"open({str(marker)!r}, 'w').close()\nraise SystemExit(3)\n")
+    monkeypatch.chdir(workdir)
+    monkeypatch.delenv("BREWQ_NO_AUTO_REFRESH", raising=False)
+    with patch("brewq.scheduler.subprocess.Popen") as spawn:
+        spawn.return_value.pid = 123
+        assert scheduler.schedule_if_needed(_load("seed"), max_age=100) == "scheduled"
+
+    # Run the real command line, but only as far as its imports.
+    command = spawn.call_args.args[0]
+    module = command.index("-m")
+    probe = [*command[:module], "-c", "import brewq.scheduler"]
+    assert command[module + 1] == "brewq.scheduler"
+    result = subprocess.run(probe, capture_output=True, text=True, timeout=30)
+
+    assert not marker.exists()
+    assert result.returncode == 0, result.stderr

@@ -119,7 +119,8 @@ def schedule_if_needed(
         if decision is not None:
             return decision
         process = subprocess.Popen(
-            [sys.executable, "-m", "brewq.scheduler"],
+            # -P: `-m` would otherwise import modules from the user's working directory.
+            [sys.executable, "-P", "-m", "brewq.scheduler"],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
