@@ -15,7 +15,7 @@ def same_tool(path: Path, brewq: Path) -> bool:
     try:
         candidate = path.resolve()
         command = brewq.resolve()
-    except OSError:
+    except (OSError, RuntimeError):  # Python 3.12 raises RuntimeError for a link loop
         return False
     return candidate.parent == command.parent and candidate.name == SHORTCUT and command.name == "brewq"
 
@@ -26,7 +26,7 @@ def owned(path: Path, brewq: Path, record: dict | None) -> bool:
     try:
         if path.resolve() == brewq.resolve() or same_tool(path, brewq):
             return True
-    except OSError:
+    except (OSError, RuntimeError):
         pass
     return bool(record and record.get("path") == str(path) and path.readlink() == Path(record["target"]))
 
