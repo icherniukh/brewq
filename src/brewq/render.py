@@ -34,6 +34,9 @@ _DANGEROUS = re.compile(
     "\u202a-\u202e\u2066-\u2069\u061c\u200e\u200f\u2028\u2029]"
 )
 
+# Only plain ASCII web addresses go inside an OSC 8 escape; anything else stays text.
+_LINKABLE = re.compile(r"https?://[\x21-\x7e]+")
+
 
 def _sanitize_cell(text: object) -> str:
     cell = "" if text is None else str(text)
@@ -79,6 +82,14 @@ def _use_color(out: TextIO, *, no_color: bool = False) -> bool:
     if no_color or os.environ.get("NO_COLOR") or os.environ.get("TERM") == "dumb":
         return False
     return hasattr(out, "isatty") and out.isatty()
+
+
+def _hyperlink(text: str, url: str) -> str:
+    """Link visible text to its full address, which may be clipped or shortened on screen."""
+    label = text.rstrip()
+    if not label or not _LINKABLE.fullmatch(url):
+        return text
+    return f"\033]8;;{url}\033\\{label}\033]8;;\033\\{text[len(label):]}"
 
 
 def terminal_size() -> os.terminal_size:
@@ -178,7 +189,7 @@ def table_fits(minimums: list[int], term_width: int) -> bool:
 
 def _record_lines(
     pkg: Package, columns: list[ColumnDef], headers: list[str], row: list[str],
-    term_width: int, show_installed_marker: bool,
+    term_width: int, show_installed_marker: bool, link: bool,
 ) -> list[str]:
     lines = []
     for col, header, cell in zip(columns, headers, row, strict=True):
@@ -186,7 +197,12 @@ def _record_lines(
             continue
         if col.key == "name" and pkg.installed and show_installed_marker:
             cell += " ✔"
-        lines.extend(_wrap(f"{header}: {cell}", term_width))
+        wrapped = _wrap(f"{header}: {cell}", term_width)
+        if link and col.key == "url":
+            start = len(f"{header}: ")
+            wrapped = [wrapped[0][:start] + _hyperlink(wrapped[0][start:], pkg.url),
+                       *(_hyperlink(line, pkg.url) for line in wrapped[1:])]
+        lines.extend(wrapped)
     return [*lines, ""]
 
 
@@ -260,7 +276,7 @@ def render_table(
         if auto_height is None:
             blocks = []
             for pkg, row in zip(packages, rows, strict=True):
-                lines = _record_lines(pkg, columns, headers, row, term_width, show_installed_marker)
+                lines = _record_lines(pkg, columns, headers, row, term_width, show_installed_marker, color)
                 block = "\n".join(lines[:-1] if lines and lines[-1] == "" else lines)
                 if block.strip():
                     blocks.append(block)
@@ -277,7 +293,7 @@ def render_table(
         selected = []
         used = 0
         for pkg, row in candidates:
-            lines = _record_lines(pkg, columns, headers, row, term_width, show_installed_marker)
+            lines = _record_lines(pkg, columns, headers, row, term_width, show_installed_marker, color)
             content = lines[:-1] if lines and lines[-1] == "" else lines
             if not any(line.strip() for line in content):
                 continue
@@ -341,6 +357,8 @@ def render_table(
                     status_color = _COLOR_DISABLED if pkg.disabled else _COLOR_DEPRECATED
                     end = min(len(prefix), len(cell.rstrip()))
                     cell = status_color + cell[:end] + _RESET + cell[end:]
+            elif color and col.key == "url":
+                cell = _hyperlink(cell, pkg.url)
             elif color and col.key == "trend":
                 cell = _trend_emphasis(row[i])[1] + cell + _RESET
             parts.append(cell)

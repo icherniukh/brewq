@@ -60,7 +60,7 @@ def test_shared_color_policy(monkeypatch, tty, term, env_color, no_color):
 
 
 def _strip_ansi(text: str) -> str:
-    return re.sub(r"\x1b\[[0-9;]*m", "", text)
+    return re.sub(r"\x1b\[[0-9;]*m|\x1b\]8;;.*?\x1b\\", "", text)
 
 
 def _pkg(name: str = "ripgrep", type_: str = "formula", installs_30d: int = 80_000,
@@ -617,3 +617,61 @@ def test_auto_vertical_budget_always_keeps_one_record(monkeypatch):
                           out=out, auto_height=5)
     assert result.vertical and result.shown == 1
     assert "second" not in out.getvalue()
+
+
+_LINK_RE = re.compile("\x1b]8;;(.*?)\x1b\\\\(.*?)\x1b]8;;\x1b\\\\")
+
+
+class _Tty(io.StringIO):
+    def isatty(self):
+        return True
+
+
+def _url_output(monkeypatch, url: str, width: int, *, out=None, spec="name,url", **kwargs) -> str:
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    monkeypatch.setenv("TERM", "xterm-256color")
+    monkeypatch.setattr("brewq.render._terminal_width", lambda: width)
+    pkg = _pkg()
+    pkg.url = url
+    out = _Tty() if out is None else out
+    render_table([pkg], resolve(spec, []), out=out, **kwargs)
+    return out.getvalue()
+
+
+@pytest.mark.parametrize("width,shown", [(80, "example.com/a/very/long/path"), (32, "example.com/a/very/lon…")])
+def test_url_cell_links_to_the_full_address(monkeypatch, width, shown):
+    url = "https://example.com/a/very/long/path"
+    output = _url_output(monkeypatch, url, width)
+    assert _LINK_RE.findall(output) == [(url, shown)]
+    plain = _url_output(monkeypatch, url, width, no_color=True)
+    assert _strip_ansi(output) == plain
+
+
+def test_wrapped_vertical_url_links_every_fragment(monkeypatch):
+    url = "https://example.com/a/very/long/path"
+    output = _url_output(monkeypatch, url, 20, spec="name,url,30d,90d,365d")
+    links = _LINK_RE.findall(output)
+    assert len(links) > 1
+    assert {target for target, _ in links} == {url}
+    assert "".join(text for _, text in links) == "example.com/a/very/long/path"
+    assert all(len(line) <= 20 for line in _strip_ansi(output).splitlines())
+
+
+@pytest.mark.parametrize("env", [{}, {"NO_COLOR": "1"}, {"TERM": "dumb"}])
+def test_url_is_plain_without_terminal_styling(monkeypatch, env):
+    monkeypatch.setattr("brewq.render._terminal_width", lambda: 80)
+    for key, value in env.items():
+        monkeypatch.setenv(key, value)
+    out = _Tty() if env else io.StringIO()
+    render_table([_pkg()], resolve("name,url", []), out=out)
+    assert "\x1b" not in out.getvalue()
+
+
+@pytest.mark.parametrize("url", [
+    "https://example.com/\x1b]0;owned\x07", "https://example.com/\x1b\\x", "https://example.com/a b",
+    "https://例子.com", "javascript:alert(1)", "file:///etc/passwd",
+])
+def test_unsafe_url_is_never_linked(monkeypatch, url):
+    output = _url_output(monkeypatch, url, 80)
+    assert "\x1b]" not in output
+    assert "\x07" not in output
