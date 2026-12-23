@@ -60,7 +60,7 @@ Counts vary by snapshot. The exact match (`grep`) ranks first; the rest follow t
 
 | Search option | Behavior |
 | --- | --- |
-| `-s`, `--sort FIELD` | `90d` (built-in default), `30d`, `365d`, `trend`, or `name` |
+| `-s`, `--sort FIELD` | `90d` (built-in default), `30d`, `365d`, `trend`, or `name`; window aliases below |
 | `-r`, `--reverse` | Reverse/bottom-up sort (redundant with `-a` on a TTY) |
 | `-t`, `--top N` | Positive result cap; overrides configuration and `-a` |
 | `-i`, `--installed` | Show installed packages, optionally filtered by query |
@@ -87,7 +87,7 @@ Counts vary by snapshot. The exact match (`grep`) ranks first; the rest follow t
 | `url` | `URL` | Homepage URL |
 | `desc` | `DESC` | Package description |
 
-Field names are exact and shared by `-c`, `-s`, and configuration; typos get a suggestion, never a guess. `-c` takes one comma-separated list: `default` expands the configured view (`name,90d,trend,desc`; with `-i`, `name,desc`), duplicates keep their first position, and signed `+x`/`-x` edits are rejected with the equivalent list. `default` can change between releases, so scripts should name fields.
+Field names are shared by `-c`, `-s`, and configuration. The windows also accept `1m`/`m` (`30d`), `3m` (`90d`), and `1y`/`y`/`12m` (`365d`); headers keep the day counts. Everything else is exact: typos get a suggestion, never a guess. `-c` takes one comma-separated list: `default` expands the configured view (`name,90d,trend,desc`; with `-i`, `name,desc`), duplicates keep their first position, and signed `+x`/`-x` edits are rejected with the equivalent list. `default` can change between releases, so scripts should name fields.
 
 Tables mark installed rows with `✔` (not in `-i`), prefix `DESC` with `(deprecated)` or `(disabled)`, drop all-blank columns except `NAME` (stderr notes any you named), shorten URLs, and switch to labeled vertical records when the selection cannot fit. `trend` is shown by default but is never the default sort; its cues (`↑↑` ≥ 2x, `↑` ≥ 1.2x, `·`, `↓` < 0.8x) and `✔` survive without color. Styling is per stream and TTY-only; `-n`, `NO_COLOR`, or `TERM=dumb` turns it off.
 

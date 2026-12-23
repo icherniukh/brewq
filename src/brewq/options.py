@@ -5,7 +5,7 @@ import sys
 from dataclasses import dataclass, field
 from typing import Any
 
-from brewq import spell
+from brewq import columns, spell
 from brewq.model import Package
 from brewq.render import terminal_size
 
@@ -17,11 +17,12 @@ def sort_choices_text() -> str:
 
 
 def parse_sort(raw: str) -> str:
-    """Validate the exact public sort field."""
-    if raw not in SORT_CHOICES:
+    """Return the public sort field for an exact name or window alias."""
+    field = columns.field_name(raw)
+    if field not in SORT_CHOICES:
         raise ValueError(f"Unknown sort field {raw!r}.{spell.suggestion(raw, SORT_CHOICES)} "
-                         f"Valid: {sort_choices_text()}")
-    return raw
+                         f"Valid: {sort_choices_text()} ({columns.WINDOW_ALIAS_HINT})")
+    return field
 
 
 @dataclass

@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from brewq.columns import (
     CANONICAL_COLUMNS,
+    WINDOW_ALIASES,
     pick_representative_metric,
     resolve,
     select,
@@ -159,7 +162,7 @@ def test_pick_representative_metric_handles_none_package():
     "n", "t", "v", "version",
     "30", "i30", "installs", "installs_30d",
     "90", "i90", "installs_90d",
-    "365", "i365", "y", "year",
+    "365", "i365", "year",
     "installs_365d", "trending", "hot",
     "binaries", "bins", "description", "d",
     "installed", "i", "h", "home", "homepage",
@@ -168,6 +171,17 @@ def test_old_field_names_are_unknown(old):
     with pytest.raises(ValueError, match="Unknown column"):
         resolve(old, [])
 
+
+
+@pytest.mark.parametrize("alias,field", WINDOW_ALIASES.items())
+def test_window_alias_resolves_to_its_documented_field(alias, field):
+    col = resolve(alias, [])[0]
+    assert (col.key, col.header) == (field, field)
+    assert re.search(rf"\(also .*\b{alias}\b", col.description)
+
+
+def test_window_alias_and_field_are_one_column():
+    assert [c.key for c in select("name,3m,90d,1y", [])] == ["name", "90d", "365d"]
 
 
 @pytest.mark.parametrize("name", CANONICAL_COLUMNS)
