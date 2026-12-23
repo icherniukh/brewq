@@ -89,7 +89,7 @@ Counts vary by snapshot. The exact match (`grep`) ranks first; the rest follow t
 
 Field names are exact and shared by `-c`, `-s`, and configuration; typos get a suggestion, never a guess. `-c` takes one comma-separated list: `default` expands the configured view (`name,90d,trend,desc`; with `-i`, `name,desc`), duplicates keep their first position, and signed `+x`/`-x` edits are rejected with the equivalent list. `default` can change between releases, so scripts should name fields.
 
-Tables mark installed rows with `✔` (not in `-i`), prefix `DESC` with `(deprecated)` or `(disabled)`, drop all-blank columns except `NAME` (stderr notes any you named), shorten URLs, and switch to labeled vertical records when the selection cannot fit. `trend` is shown by default but is never the default sort; its cues (`↑↑` ≥ 2x, `↑` ≥ 1.2x, `·`, `↓` < 0.8x) and `✔` survive without color. Styling is per stream and TTY-only; `-n`, `NO_COLOR`, or `TERM=dumb` turns it off.
+Tables mark installed rows with `✔` (not in `-i`), prefix `DESC` with `(deprecated)` or `(disabled)`, drop all-blank columns except `NAME` (stderr notes any you named), shorten URLs (still clickable in terminals with OSC 8 hyperlinks), and switch to labeled vertical records when the selection cannot fit. `trend` is shown by default but is never the default sort; its cues (`↑↑` ≥ 2x, `↑` ≥ 1.2x, `·`, `↓` < 0.8x) and `✔` survive without color. Styling, links included, is per stream and TTY-only; `-n`, `NO_COLOR`, or `TERM=dumb` turns it off.
 
 `--tsv` is the only machine-readable format: headerless, uncapped unless `-t` is given, sanitized cells, every selected column kept (empty cells for unknown counts), full raw values, no ANSI.
 
