@@ -1143,3 +1143,24 @@ def test_tsv_keeps_empty_explicit_columns_without_notes(capsys):
     captured = capsys.readouterr()
     assert captured.out == "json-tool\t\t\n"
     assert "column hidden" not in captured.err
+
+
+@pytest.mark.parametrize("argv,styled", [
+    (["--bogus"], True),
+    (["--no-color", "--bogus"], False),
+    (["-n", "--bogus"], False),
+    (["--bogus", "-n"], False),
+    (["-qn", "--bogus"], False),
+    (["-nq", "--bogus"], False),
+    (["+update", "-n", "--bogus"], False),
+    (["-sname", "--bogus"], True),
+    (["-cname", "--bogus"], True),
+    (["-c", "-n", "--bogus"], True),
+    (["--bogus", "--", "-n"], True),
+])
+def test_usage_error_styling_honors_every_no_color_spelling(argv, styled, monkeypatch, capsys):
+    monkeypatch.setattr("brewq.render._use_color", lambda out, *, no_color=False: not no_color)
+    with pytest.raises(SystemExit) as exc:
+        main(argv)
+    assert exc.value.code == 2
+    assert ("\033[1m" in capsys.readouterr().err) is styled

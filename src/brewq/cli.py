@@ -45,13 +45,31 @@ class _Parser(argparse.ArgumentParser):
         subs = getattr(self, "_brewq_subcommands", {})
         argv = getattr(self, "_brewq_argv", [])
         target = subs.get(argv[0], self) if argv else self
-        option_argv = argv[:argv.index("--")] if "--" in argv else argv
-        print(f"{_error_label(no_color='--no-color' in option_argv)}: {message}", file=sys.stderr)
+        no_color = _requests_no_color(target, argv)
+        print(f"{_error_label(no_color=no_color)}: {message}", file=sys.stderr)
         usage = " ".join(target.format_usage().split())
         if usage:
             print(usage, file=sys.stderr)
         print(f"see '{target.prog} --help'", file=sys.stderr)
         self.exit(2)
+
+
+def _requests_no_color(parser: argparse.ArgumentParser, argv: Sequence[str]) -> bool:
+    """Find -n/--no-color in arguments that failed to parse, including clusters like -qn."""
+    for token in argv:
+        if token == "--":
+            return False
+        if token in {"-n", "--no-color"}:
+            return True
+        if token.startswith("--") or not token.startswith("-"):
+            continue
+        for letter in token[1:]:
+            if letter == "n":
+                return True
+            action = parser._option_string_actions.get(f"-{letter}")
+            if action is None or action.nargs != 0:
+                break  # the rest of the token is a value, not more flags
+    return False
 
 
 def _prog() -> str:
