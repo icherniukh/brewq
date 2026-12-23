@@ -32,12 +32,16 @@ def _directories(path: Path) -> tuple[list[Path], bool]:
 
 
 def _formula_binaries(version_dir: Path) -> tuple[tuple[str, ...], bool]:
-    try:
-        return tuple(sorted(entry.name for entry in (version_dir / "bin").iterdir())), True
-    except FileNotFoundError:
-        return (), True
-    except OSError:
-        return (), False
+    names: set[str] = set()
+    complete = True
+    for directory in ("bin", "sbin"):
+        try:
+            names.update(entry.name for entry in (version_dir / directory).iterdir())
+        except FileNotFoundError:
+            continue
+        except OSError:
+            complete = False
+    return tuple(sorted(names)), complete
 
 
 def _formula_record(formula_dir: Path) -> tuple[tuple[int, InstalledRecord] | None, bool]:
@@ -71,7 +75,7 @@ def _cask_record(cask_dir: Path) -> tuple[InstalledRecord | None, bool]:
     return InstalledRecord(cask_dir.name, "cask", newest.name), complete
 
 
-_INDEX_SCHEMA = 1
+_INDEX_SCHEMA = 2  # 2: binaries include sbin
 # formula directory name -> (directory mtime_ns, newest installed candidate or None)
 _Index = dict[str, tuple[int, tuple[int, InstalledRecord] | None]]
 

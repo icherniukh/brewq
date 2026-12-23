@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import pickle
 from pathlib import Path
 from subprocess import CompletedProcess
 from unittest.mock import patch
@@ -233,3 +234,48 @@ def test_scan_index_drops_removed_formulae_and_ignores_corrupt_index(tmp_path):
     import shutil
     shutil.rmtree(cellar / "jq")
     assert ("formula", "jq") not in scan(cellar, caskroom, index).records
+
+
+def test_formula_binaries_include_sbin(tmp_path):
+    cellar = tmp_path / "Cellar"
+    for formula, files in {
+        "mtr": ["sbin/mtr", "sbin/mtr-packet"],
+        "mixed": ["bin/tool", "sbin/daemon", "sbin/tool"],
+    }.items():
+        version_dir = cellar / formula / "1.0"
+        _receipt(version_dir / "INSTALL_RECEIPT.json", installed_at=20, tap="homebrew/core")
+        for file in files:
+            (version_dir / file).parent.mkdir(exist_ok=True)
+            (version_dir / file).touch()
+
+    inventory = scan(cellar, tmp_path / "Caskroom")
+
+    assert inventory.records[("formula", "mtr")].binaries == ("mtr", "mtr-packet")
+    assert inventory.records[("formula", "mixed")].binaries == ("daemon", "tool")
+
+
+def test_unreadable_sbin_keeps_the_scan_incomplete(tmp_path):
+    cellar = tmp_path / "Cellar"
+    version_dir = cellar / "mtr" / "1.0"
+    _receipt(version_dir / "INSTALL_RECEIPT.json", installed_at=20, tap="homebrew/core")
+    (version_dir / "sbin").write_text("not a directory")
+
+    assert "formula" not in scan(cellar, tmp_path / "Caskroom").complete_types
+
+
+def test_index_from_before_sbin_support_is_rescanned(tmp_path):
+    cellar = tmp_path / "Cellar"
+    index = tmp_path / "index.pkl"
+    version_dir = cellar / "mtr" / "1.0"
+    _receipt(version_dir / "INSTALL_RECEIPT.json", installed_at=20, tap="homebrew/core")
+    (version_dir / "sbin").mkdir()
+    (version_dir / "sbin" / "mtr").touch()
+    stale = InstalledRecord("mtr", "formula", "1.0", ())
+    index.write_bytes(pickle.dumps({
+        "schema": 1,
+        "cellar": str(cellar),
+        "entries": {"mtr": ((cellar / "mtr").stat().st_mtime_ns, (20, stale))},
+    }))
+
+    records = scan(cellar, tmp_path / "Caskroom", index).records
+    assert records[("formula", "mtr")].binaries == ("mtr",)
