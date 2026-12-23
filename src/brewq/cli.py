@@ -41,6 +41,17 @@ class _Parser(argparse.ArgumentParser):
         self._brewq_argv = list(sys.argv[1:] if args is None else args)
         return super().parse_args(args, namespace)
 
+    def _match_argument(self, action, arg_strings_pattern):
+        try:
+            return super()._match_argument(action, arg_strings_pattern)
+        except argparse.ArgumentError as exc:
+            # A bare -s or -c is how people ask what it takes.
+            valid = {"sort": options_mod.SORT_CHOICES, "columns": columns_mod.CANONICAL_COLUMNS}
+            if action.dest in valid:
+                exc.message += (f"; valid: {', '.join(valid[action.dest])}"
+                                f" ({columns_mod.WINDOW_ALIAS_HINT})")
+            raise
+
     def error(self, message: str) -> None:
         subs = getattr(self, "_brewq_subcommands", {})
         argv = getattr(self, "_brewq_argv", [])
@@ -90,7 +101,7 @@ columns:
   Search default: name,90d,trend,desc
   Installed view (-i): name,desc
   Use one -c with a comma-separated list.
-  Exact names only; duplicates keep their first occurrence.
+  Exact names and window aliases only; duplicates keep their first occurrence.
   -c default,url appends URL to the configured view; -c url,default puts it first.
   Signed +x/-x edits are rejected.
   default can change between releases; scripts should list fields.
@@ -188,7 +199,8 @@ def _build_search_parser() -> argparse.ArgumentParser:
     parser.add_argument("-i", "--installed", action="store_true",
                         help="installed packages only; default columns name,desc")
     parser.add_argument("-s", "--sort", metavar="FIELD",
-                        help=f"sort key: {options_mod.sort_choices_text()} (default: 90d)")
+                        help=f"sort key: {options_mod.sort_choices_text()} (default: 90d); "
+                             f"{columns_mod.WINDOW_ALIAS_HINT}")
     _add_reverse_flag(parser)
     _add_top_flag(parser)
     parser.add_argument("-a", "--all", action="store_true",
@@ -433,7 +445,9 @@ def _cmd_search(args: argparse.Namespace, cfg: dict) -> int:
     if opts.tsv_output:
         render_mod.render_tsv(ranked, col_defs, out=sys.stdout)
     else:
-        named_columns = {key.strip() for key in args.columns.split(",")} if args.columns else set()
+        named_columns = {
+            columns_mod.field_name(key.strip()) for key in args.columns.split(",")
+        } if args.columns else set()
         result = render_mod.render_table(
             ranked,
             col_defs,

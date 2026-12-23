@@ -109,6 +109,14 @@ def test_all_long_option_keys(tmp_path, capsys):
     assert capsys.readouterr().err == ""
 
 
+def test_window_aliases_are_valid_settings(tmp_path, capsys):
+    (tmp_path / "config.toml").write_text('sort = "1y"\ncolumns = ["name", "3m"]\n')
+    conf = cfg_mod.load()
+    assert conf["search"]["sort"] == "1y"
+    assert conf["output"]["columns"] == ["name", "3m"]
+    assert capsys.readouterr().err == ""
+
+
 @pytest.mark.parametrize("setting", [
     'limit = 1', 'auto_refresh = true', 'max_age_seconds = 1',
     '[search]\nsort = "name"', '[output]\nlimit = 1', '[list]\ncolumns = ["url"]',

@@ -17,6 +17,16 @@ class ColumnDef:
     description: str = ""
 
 
+# Accepted spellings of the analytics windows; headers and TSV keep the day counts.
+WINDOW_ALIASES = {"m": "30d", "1m": "30d", "3m": "90d", "y": "365d", "1y": "365d", "12m": "365d"}
+WINDOW_ALIAS_HINT = "1m, 3m, 1y also work"
+
+
+def field_name(raw: str) -> str:
+    """Return the public field a window alias selects; other names pass through."""
+    return WINDOW_ALIASES.get(raw, raw)
+
+
 def _short_version(pkg: Package) -> str:
     version = _version(pkg) or "-"
     max_len = 20
@@ -63,19 +73,19 @@ _COLUMN_REGISTRY: dict[str, ColumnDef] = {
         "30d", "30d", "right",
         lambda p: _fmt(p.installs_30d),
         lambda p: "" if p.installs_30d < 0 else p.installs_30d,
-        description="installs in the last 30 days",
+        description="installs in the last 30 days (also 1m, m)",
     ),
     "90d": ColumnDef(
         "90d", "90d", "right",
         lambda p: _fmt(p.installs_90d),
         lambda p: "" if p.installs_90d < 0 else p.installs_90d,
-        description="installs in the last 90 days",
+        description="installs in the last 90 days (also 3m)",
     ),
     "365d": ColumnDef(
         "365d", "365d", "right",
         lambda p: _fmt(p.installs_365d),
         lambda p: "" if p.installs_365d < 0 else p.installs_365d,
-        description="installs in the last 365 days",
+        description="installs in the last 365 days (also 1y, y, 12m)",
     ),
     "trend": ColumnDef(
         "trend", "TREND", "right",
@@ -136,7 +146,7 @@ def resolve(
     *,
     allow_auto: bool = True,
 ) -> list[ColumnDef]:
-    """Resolve exact field names; auto remains a configuration-only pseudo-column."""
+    """Resolve field names and window aliases; auto remains a configuration-only pseudo-column."""
     keys = default_columns if spec == "default" else (
         spec if isinstance(spec, list) else [s.strip() for s in spec.split(",")]
     )
@@ -146,11 +156,11 @@ def resolve(
             if not allow_auto:
                 raise ValueError("Column 'auto' is only available in search configuration")
             key = representative_metric or "90d"
-        col = _COLUMN_REGISTRY.get(key)
+        col = _COLUMN_REGISTRY.get(field_name(key))
         if col is None:
             raise ValueError(
                 f"Unknown column {key!r}.{spell.suggestion(key, CANONICAL_COLUMNS)} "
-                f"Valid: {', '.join(CANONICAL_COLUMNS)}. Use '--full-help' for fields and examples."
+                f"Valid: {', '.join(CANONICAL_COLUMNS)} ({WINDOW_ALIAS_HINT}). Use '--full-help' for fields and examples."
             )
         if col not in resolved:
             resolved.append(col)

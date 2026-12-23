@@ -5,6 +5,7 @@ import os
 
 import pytest
 
+from brewq.columns import WINDOW_ALIASES
 from brewq.model import Package
 from brewq.options import (
     SearchOptions,
@@ -43,11 +44,16 @@ def test_parse_sort_exact(name):
     assert parse_sort(name) == name
 
 
+@pytest.mark.parametrize("alias,field", WINDOW_ALIASES.items())
+def test_parse_sort_window_alias(alias, field):
+    assert parse_sort(alias) == field
+
+
 @pytest.mark.parametrize("old", [
     "installs_30d", "installs_90d", "installs_365d",
     "30", "i30", "installs", "install",
     "90", "i90", "default",
-    "365", "i365", "year", "y", "annual",
+    "365", "i365", "year", "annual", "Y", "6m",
     "trending", "hot", "n", "nm",
     "alpha", "alphabetical", "az", "a-z",
     " YEAR ",
@@ -66,7 +72,7 @@ def test_sort_typos_suggest_without_resolving(typo, expected):
 def test_parse_sort_unknown_raises():
     with pytest.raises(ValueError, match="Unknown sort field") as error:
         parse_sort("bogus")
-    assert str(error.value).endswith("Valid: 90d, 30d, 365d, trend, name")
+    assert str(error.value).endswith("Valid: 90d, 30d, 365d, trend, name (1m, 3m, 1y also work)")
 
 
 # --- rank ---

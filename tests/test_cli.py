@@ -189,6 +189,33 @@ def test_repeated_columns_fail_before_io(second, capsys):
     assert "specify columns once as a comma-separated list" in captured.err
 
 
+@pytest.mark.parametrize("argv,valid", [
+    (["-s"], "90d, 30d, 365d, trend, name (1m, 3m, 1y also work)"),
+    (["ripgrep", "-c"], f"{', '.join(CANONICAL_COLUMNS)} (1m, 3m, 1y also work)"),
+])
+def test_missing_field_value_lists_the_choices(argv, valid, capsys):
+    with pytest.raises(SystemExit) as exc:
+        main(argv)
+    assert exc.value.code == 2
+    assert f"expected one argument; valid: {valid}\n" in capsys.readouterr().err
+
+
+def test_window_aliases_match_their_fields_in_search(capsys):
+    pkgs = [_pkg("a", installs_90d=1, installs_365d=9), _pkg("b", installs_90d=2, installs_365d=8)]
+    outputs = []
+    for argv in (["-s", "1y", "-c", "name,3m,1y"], ["-s", "365d", "-c", "name,90d,365d"]):
+        with patch("brewq.cache.load", return_value=_loaded(list(pkgs))):
+            assert main([*argv, "--tsv"]) == 0
+        outputs.append(capsys.readouterr().out)
+    assert outputs == ["a\t1\t9\nb\t2\t8\n"] * 2
+
+
+def test_hidden_column_note_names_the_field_behind_an_alias(capsys):
+    with patch("brewq.cache.load", return_value=_loaded([_pkg("a")])):
+        assert main(["-c", "name,1y", "a"]) == 0
+    assert "no 365d values in these results" in capsys.readouterr().err
+
+
 @pytest.mark.parametrize("argv,diagnostic", [
     (["-s", "9od"], "Unknown sort field"),
     (["-c", "inst"], "Unknown column 'inst'"),
