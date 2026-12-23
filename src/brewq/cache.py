@@ -421,7 +421,7 @@ def _do_refresh(directory: Path) -> RefreshResult:
             analytics_complete=snapshot.analytics_complete,
             repair_needed=snapshot.repair_needed,
         )
-    except (OSError, ValueError):
+    except (OSError, ValueError, brew_mod.BrewCommandError):
         pass
 
     if analytics_error is not None:
@@ -476,7 +476,7 @@ def _overlay_inventory(packages: list[Package], roots: object = None) -> tuple[s
         scan_result = inventory_mod.scan(cellar, caskroom, _dir() / _INVENTORY_INDEX_FILE)
         inventory_mod.overlay(packages, scan_result)
         return str(cellar), str(caskroom)
-    except (OSError, ValueError):
+    except (OSError, ValueError, brew_mod.BrewCommandError):
         return None
 
 

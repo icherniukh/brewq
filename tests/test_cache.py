@@ -5,11 +5,14 @@ import json
 import os
 import threading
 from pathlib import Path
+from subprocess import CompletedProcess
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
 
 from brewq import cache as cache_mod
+from brewq.brew import BrewCommandError
 
 
 @pytest.fixture(autouse=True)
@@ -325,3 +328,37 @@ def test_corrupt_cache_warns_and_falls_back_to_seed(capsys):
     assert "cache corrupt" in err
     assert "brewq +update" in err
     assert result.source == "seed"
+
+
+def _failing_brew(failing: str):
+    def run(*args, timeout=None):
+        if args[0] == failing:
+            raise BrewCommandError(f"brew {failing} failed: Error: broken")
+        return CompletedProcess(args, 0, stdout="/nonexistent\n", stderr="")
+    return patch("brewq.brew._run_brew", side_effect=run)
+
+
+@pytest.mark.parametrize("failing", ["--cellar", "--caskroom"])
+def test_seed_search_survives_failing_storage_root_query(failing):
+    with patch("brewq.seed.load_resource", return_value=(
+        _seed_data(), SimpleNamespace(generated_at=1_700_000_000),
+    )), _failing_brew(failing):
+        loaded = cache_mod.load()
+    assert loaded.source == "seed"
+    assert [package.name for package in loaded.packages] == ["ripgrep"]
+
+
+@pytest.mark.parametrize("failing", ["--cellar", "--caskroom"])
+def test_refresh_survives_failing_storage_root_query(failing):
+    with patch("brewq.brew.info_all", return_value=_formula_data()), \
+         patch("brewq.analytics.fetch_all", return_value={}), _failing_brew(failing):
+        result = cache_mod.refresh(force=True)
+        assert result.outcome is cache_mod.RefreshOutcome.COMPLETE
+        assert cache_mod.load().source == "user"
+
+
+def test_refresh_still_reports_a_failed_brew_info():
+    with patch("brewq.brew.info_all", side_effect=BrewCommandError("brew info failed")), \
+         pytest.raises(BrewCommandError):
+        cache_mod.refresh(force=True)
+    assert not cache_mod.cache_path().exists()
