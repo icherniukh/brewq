@@ -328,15 +328,16 @@ def _report_update_result(result: cache_mod.RefreshResult) -> int:
 def _cmd_setup(args: argparse.Namespace) -> int:
     from brewq import shortcut
 
-    invoked = Path(sys.argv[0])
     # Link beside the invoked shim. Resolving first would hide the shortcut inside the tool env.
-    brewq = invoked if invoked.name in {"brewq", "bq"} and invoked.exists() else None
-    if brewq is None:
+    # The target is always brewq: `bq +setup` must not link bq to itself.
+    invoked = Path(sys.argv[0]).absolute()
+    brewq = invoked.with_name("brewq")
+    if invoked.name not in {"brewq", "bq"} or not brewq.exists():
         found = shutil_which("brewq")
         if found is None:
             print("brewq: setup could not find the brewq executable", file=sys.stderr)
             return 1
-        brewq = Path(found)
+        brewq = Path(found).absolute()
     state = config_mod.cache_dir() / "shortcut.json"
     if args.remove:
         print(shortcut.remove(brewq, brewq.parent, state, dry_run=args.dry_run))

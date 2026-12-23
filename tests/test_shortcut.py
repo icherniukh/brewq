@@ -1,3 +1,9 @@
+import json
+import subprocess
+
+import pytest
+
+from brewq.cli import main
 from brewq.shortcut import ensure, owned, path_block, remove
 
 
@@ -119,3 +125,62 @@ def test_dry_run_remove_reports_stale_state_without_deleting(tmp_path):
     assert state.exists()
     assert remove(brewq, tmp_path, state) == "bq shortcut absent"
     assert not state.exists()
+
+
+@pytest.fixture
+def setup_env(tmp_path, monkeypatch):
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    brewq = bindir / "brewq"
+    brewq.write_text("#!/bin/sh\necho ok\n")
+    brewq.chmod(0o755)
+    monkeypatch.setenv("PATH", str(bindir))
+    monkeypatch.setenv("BREWQ_CACHE_DIR", str(tmp_path / "cache"))
+    monkeypatch.setattr("brewq.shortcut.shell_claim", lambda name: "command")
+    return brewq
+
+
+def _setup(monkeypatch, invoked, *flags):
+    monkeypatch.setattr("sys.argv", [str(invoked), "+setup", *flags])
+    assert main(["+setup", *flags]) == 0
+
+
+def test_setup_through_bq_still_links_to_brewq(setup_env, monkeypatch):
+    link = setup_env.parent / "bq"
+    _setup(monkeypatch, setup_env)
+    _setup(monkeypatch, link)
+
+    assert link.readlink() == setup_env
+    assert subprocess.run([link], capture_output=True, text=True).stdout == "ok\n"
+
+    _setup(monkeypatch, link, "--remove")
+    assert not link.is_symlink()
+    assert setup_env.exists()
+
+
+def test_setup_with_a_relative_command_writes_a_working_link(setup_env, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    _setup(monkeypatch, "bin/brewq")
+    link = setup_env.parent / "bq"
+    assert link.readlink() == setup_env
+    assert link.exists()
+
+
+def test_setup_keeps_the_link_beside_a_symlinked_shim(tmp_path, setup_env, monkeypatch):
+    tool = tmp_path / "tool" / "brewq"
+    tool.parent.mkdir()
+    setup_env.rename(tool)
+    setup_env.symlink_to(tool)
+    _setup(monkeypatch, setup_env)
+    assert (setup_env.parent / "bq").readlink() == setup_env
+    assert not (tool.parent / "bq").exists()
+
+
+def test_setup_repairs_a_self_link_left_by_an_older_version(setup_env, tmp_path, monkeypatch):
+    link = setup_env.parent / "bq"
+    link.symlink_to(link)
+    state = tmp_path / "cache" / "shortcut.json"
+    state.parent.mkdir()
+    state.write_text(json.dumps({"path": str(link), "target": str(link)}))
+    _setup(monkeypatch, setup_env)
+    assert link.readlink() == setup_env
